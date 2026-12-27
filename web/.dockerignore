@@ -1,0 +1,16 @@
+# Dependencias y artefactos de build
+node_modules/
+.next/
+out/
+.git/
+.env
+.env.*
+npm-debug.log*
+
+# Datos sensibles y archivos clínicos/EMOs (Habeas Data / Res. 1995 de 1999)
+*.xlsx
+*.xls
+*.csv
+*.pdf
+data/raw/
+data/processed/

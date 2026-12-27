@@ -1,0 +1,25 @@
+# Control de versiones, entornos locales y secretos
+.venv
+.venv/
+venv/
+.git
+.git/
+.env
+.env.*
+
+# Cachés de Python
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Datos sensibles y archivos clínicos/EMOs (Habeas Data / Res. 1995 de 1999)
+*.xlsx
+*.xls
+*.csv
+*.pdf
+data/raw/
+data/processed/
