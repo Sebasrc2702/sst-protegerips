@@ -76,9 +76,7 @@ export default function HomePage() {
   if (checkingSession) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-canvas">
-        <p className="font-mono text-xs text-slate-400">
-          Verificando sesión clínica...
-        </p>
+        <p className="text-xs font-medium text-muted">Verificando sesión...</p>
       </main>
     );
   }
@@ -94,9 +92,13 @@ export default function HomePage() {
           empresas={empresas}
           selectedEmpresa={selectedEmpresa}
           onSelectEmpresa={(emp) => setSelectedEmpresa(emp)}
-          onEmpresaCreated={(nueva) => {
-            setEmpresas((prev) => [nueva, ...prev]);
-            setSelectedEmpresa(nueva);
+          onEmpresaUpdated={(actualizada) => {
+            setEmpresas((prev) =>
+              prev.map((item) => (item.id === actualizada.id ? actualizada : item))
+            );
+            setSelectedEmpresa((prev) =>
+              prev && prev.id === actualizada.id ? actualizada : prev
+            );
           }}
         />
       );
@@ -112,22 +114,56 @@ export default function HomePage() {
       op.ruta_archivo === "src/diagnosticos/cli.py" ||
       lowerName.includes("diagn")
     ) {
-      return <DiagnosticosView empresa={selectedEmpresa} opcion={op} />;
+      return (
+        <DiagnosticosView
+          empresa={selectedEmpresa}
+          opcion={op}
+          onEmpresasSynced={(detectadas) => {
+            setEmpresas((prev) => {
+              const map = new Map<number, Empresa>();
+              for (const e of detectadas) map.set(e.id, e);
+              for (const e of prev) {
+                if (!map.has(e.id)) map.set(e.id, e);
+              }
+              return Array.from(map.values());
+            });
+            if (detectadas.length > 0) {
+              setSelectedEmpresa((prev) => prev || detectadas[0]);
+            }
+          }}
+        />
+      );
     }
 
     if (
       op.ruta_archivo === "src/profesiogramas/cli.py" ||
       lowerName.includes("profesiograma")
     ) {
-      return <ProfesiogramasView />;
+      return (
+        <ProfesiogramasView
+          empresa={selectedEmpresa}
+          opcion={op}
+          onEmpresasSynced={(detectadas) => {
+            setEmpresas((prev) => {
+              const map = new Map<number, Empresa>();
+              for (const e of detectadas) map.set(e.id, e);
+              for (const e of prev) {
+                if (!map.has(e.id)) map.set(e.id, e);
+              }
+              return Array.from(map.values());
+            });
+            if (detectadas.length > 0) {
+              setSelectedEmpresa((prev) => prev || detectadas[0]);
+            }
+          }}
+        />
+      );
     }
 
     return (
-      <section className="rounded-md border border-border bg-panel p-6">
-        <h2 className="text-lg font-semibold text-slate-100">{op.nombre}</h2>
-        <p className="mt-2 text-xs text-slate-400">
-          Módulo en construcción ({op.ruta_archivo}).
-        </p>
+      <section className="rounded-lg border border-border bg-panel p-6 shadow-card">
+        <h2 className="text-lg font-semibold text-ink">{op.nombre}</h2>
+        <p className="mt-2 text-xs text-muted">Módulo en construcción.</p>
       </section>
     );
   }
@@ -148,7 +184,7 @@ export default function HomePage() {
       <main className="ml-72 min-h-screen px-8 py-7">
         <div className="mx-auto max-w-6xl space-y-6">
           {bootstrapError && (
-            <div className="rounded border border-rose-900/80 bg-rose-950/40 px-4 py-2.5 text-xs text-rose-200">
+            <div className="rounded-md border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
               {bootstrapError}
             </div>
           )}

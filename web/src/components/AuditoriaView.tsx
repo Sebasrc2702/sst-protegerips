@@ -48,34 +48,36 @@ export function AuditoriaView() {
     <section className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-4">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-teal-400">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-accent">
             Trazabilidad institucional
           </p>
-          <h2 className="mt-1 text-xl font-semibold text-slate-100">Auditoría</h2>
+          <h2 className="mt-1 text-2xl font-semibold tracking-tight text-ink">
+            Auditoría
+          </h2>
         </div>
 
         <button
           type="button"
           onClick={() => loadAuditoria(tablaFilter)}
-          className="rounded border border-border bg-surface px-3 py-1.5 text-xs text-slate-200 transition hover:border-teal-500/60"
+          className="rounded-md border border-fieldborder bg-panel px-3.5 py-2 text-xs font-medium text-ink shadow-card transition hover:bg-elevated"
         >
           Actualizar
         </button>
       </header>
 
       {error && (
-        <div className="rounded border border-rose-900/80 bg-rose-950/40 px-4 py-2.5 text-xs text-rose-200">
+        <div className="rounded-md border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
           {error}
         </div>
       )}
 
-      <div className="rounded-md border border-border bg-panel">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
+      <div className="overflow-hidden rounded-lg border border-border bg-panel shadow-card">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-sidebar px-4 py-3">
           <div className="flex flex-wrap items-center gap-2">
             <select
               value={tablaFilter}
               onChange={(e) => setTablaFilter(e.target.value)}
-              className="rounded border border-border bg-surface px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-teal-500"
+              className="rounded-md border border-fieldborder bg-field px-2.5 py-1.5 text-xs text-ink outline-none focus:border-brand-accent"
             >
               <option value="">Todas las tablas</option>
               <option value="usuarios">usuarios</option>
@@ -87,59 +89,71 @@ export function AuditoriaView() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filtrar por usuario, NIT o módulo..."
-              className="w-64 rounded border border-border bg-surface px-2.5 py-1.5 text-xs text-slate-100 placeholder-slate-500 outline-none focus:border-teal-500"
+              className="w-64 rounded-md border border-fieldborder bg-field px-3 py-1.5 text-xs text-ink placeholder-slate-500 outline-none focus:border-brand-accent"
             />
           </div>
-          <span className="font-mono text-xs text-slate-400 tabular-nums">
+          <span className="font-mono text-xs text-muted tabular-nums">
             {filtered.length} evento(s)
           </span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-xs">
-            <thead className="border-b border-border bg-surface text-[11px] uppercase tracking-wider text-slate-400">
+            <thead className="sticky top-0 border-b border-border bg-sidebar text-[11px] font-semibold uppercase tracking-wider text-muted">
               <tr>
-                <th className="px-4 py-2.5 font-medium">ID</th>
-                <th className="px-4 py-2.5 font-medium">Tabla afectada</th>
-                <th className="px-4 py-2.5 font-medium">Usuario</th>
-                <th className="px-4 py-2.5 font-medium">Empresa (NIT)</th>
-                <th className="px-4 py-2.5 font-medium">Opción</th>
+                <th className="px-4 py-3">ID</th>
+                <th className="px-4 py-3">Tabla afectada</th>
+                <th className="px-4 py-3">Usuario</th>
+                <th className="px-4 py-3">Empresa (NIT)</th>
+                <th className="px-4 py-3">Módulo</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-slate-500">
+                  <td colSpan={5} className="px-4 py-8 text-center text-muted">
                     Cargando registros de auditoría...
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-slate-500">
+                  <td colSpan={5} className="px-4 py-8 text-center text-muted">
                     Sin eventos registrados para el filtro actual.
                   </td>
                 </tr>
               ) : (
                 filtered.map((item) => (
-                  <tr key={item.id} className="hover:bg-surface/60">
-                    <td className="px-4 py-2.5 font-mono text-slate-400 tabular-nums">
+                  <tr key={item.id} className="transition hover:bg-elevated">
+                    <td className="px-4 py-3 font-mono text-muted tabular-nums">
                       #{item.id}
                     </td>
-                    <td className="px-4 py-2.5">
-                      <span className="rounded border border-border bg-surface px-2 py-0.5 font-mono text-[11px] text-teal-300">
+                    <td className="px-4 py-3">
+                      <span className="inline-flex rounded-full border border-border bg-sidebar px-2.5 py-0.5 font-mono text-[11px] text-ink/90">
                         {item.tabla_afectada}
                       </span>
                     </td>
-                    <td className="px-4 py-2.5 text-slate-200">
-                      {item.usuario_nombre || `UID ${item.usuario_id}`}
+                    <td className="px-4 py-3 font-medium text-ink">
+                      {item.usuario_nombre || `Usuario #${item.usuario_id}`}
                     </td>
-                    <td className="px-4 py-2.5 font-mono text-slate-300 tabular-nums">
-                      {item.empresa_nit
-                        ? `${item.empresa_nit} · ${item.empresa_razon_social || ""}`
-                        : "—"}
+                    <td className="px-4 py-3 text-ink/90">
+                      {item.empresa_nit ? (
+                        <span>
+                          <span className="font-mono tabular-nums">{item.empresa_nit}</span> ·{" "}
+                          {item.empresa_razon_social || ""}
+                        </span>
+                      ) : item.empresa_razon_social ? (
+                        <span>
+                          {item.empresa_razon_social}{" "}
+                          <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-200">
+                            NIT pendiente
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="text-slate-500">—</span>
+                      )}
                     </td>
-                    <td className="px-4 py-2.5 text-slate-300">
-                      {item.opcion_nombre || `Opción #${item.opcion_id}`}
+                    <td className="px-4 py-3 text-muted">
+                      {item.opcion_nombre || `Módulo #${item.opcion_id}`}
                     </td>
                   </tr>
                 ))

@@ -39,21 +39,28 @@ export function LoginView({ onSuccess }: LoginViewProps) {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-canvas px-4">
-      <div className="w-full max-w-md rounded-md border border-border bg-panel p-8">
-        <div className="mb-6 border-b border-border pb-4">
-          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-teal-400">
-            PROTEGER IPS · MEDICINA LABORAL
-          </p>
-          <h1 className="mt-1 text-xl font-semibold tracking-tight text-slate-100">
-            sst-protegerips
-          </h1>
+      <div className="w-full max-w-md rounded-lg border border-border bg-panel p-8 shadow-card">
+        <div className="mb-6 border-b border-border pb-5">
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-md border border-brand-border bg-brand-soft text-xs font-semibold tracking-tight text-brand-accent">
+              PI
+            </span>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-accent">
+                PROTEGER IPS · MEDICINA LABORAL
+              </p>
+              <h1 className="text-lg font-semibold tracking-tight text-ink">
+                Gestión Clínica SG-SST
+              </h1>
+            </div>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label
               htmlFor="login-usuario"
-              className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-slate-400"
+              className="mb-1.5 block text-xs font-medium text-muted"
             >
               Usuario
             </label>
@@ -63,15 +70,15 @@ export function LoginView({ onSuccess }: LoginViewProps) {
               autoComplete="username"
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
-              placeholder="Ej. admin"
-              className="w-full rounded border border-border bg-surface px-3 py-2 text-sm text-slate-100 placeholder-slate-500 outline-none focus:border-teal-500"
+              placeholder="Ingresa tu usuario"
+              className="w-full rounded-md border border-fieldborder bg-field px-3 py-2 text-sm text-ink placeholder-slate-500 outline-none transition focus:border-brand-accent"
             />
           </div>
 
           <div>
             <label
               htmlFor="login-password"
-              className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-slate-400"
+              className="mb-1.5 block text-xs font-medium text-muted"
             >
               Contraseña
             </label>
@@ -82,14 +89,14 @@ export function LoginView({ onSuccess }: LoginViewProps) {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full rounded border border-border bg-surface px-3 py-2 text-sm text-slate-100 placeholder-slate-500 outline-none focus:border-teal-500"
+              className="w-full rounded-md border border-fieldborder bg-field px-3 py-2 text-sm text-ink placeholder-slate-500 outline-none transition focus:border-brand-accent"
             />
           </div>
 
           {error && (
             <div
               role="alert"
-              className="rounded border border-rose-900/80 bg-rose-950/40 px-3 py-2 text-xs text-rose-200"
+              className="rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200"
             >
               {error}
             </div>
@@ -98,7 +105,7 @@ export function LoginView({ onSuccess }: LoginViewProps) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded border border-teal-500/60 bg-teal-600/90 px-4 py-2 text-sm font-medium text-white transition hover:bg-teal-600 disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full rounded-md bg-brand px-4 py-2.5 text-sm font-medium text-ink shadow-card transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading ? "Validando acceso..." : "Ingresar al panel"}
           </button>

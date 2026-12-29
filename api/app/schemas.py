@@ -30,13 +30,17 @@ class OpcionOut(BaseModel):
 
 
 class EmpresaCreateRequest(BaseModel):
-    nit: str = Field(..., min_length=3, max_length=32)
+    nit: Optional[str] = Field(default=None, max_length=32)
     razon_social: str = Field(..., min_length=2, max_length=255)
+
+
+class EmpresaUpdateNitRequest(BaseModel):
+    nit: str = Field(..., min_length=3, max_length=32)
 
 
 class EmpresaOut(BaseModel):
     id: int
-    nit: str
+    nit: Optional[str] = None
     razon_social: str
     creado_en: datetime
 

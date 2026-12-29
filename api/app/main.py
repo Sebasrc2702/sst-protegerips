@@ -21,6 +21,7 @@ from app.schemas import (
     DiagnosticoCompletarRequest,
     EmpresaCreateRequest,
     EmpresaOut,
+    EmpresaUpdateNitRequest,
     LoginRequest,
     OpcionOut,
     UserOut,
@@ -35,8 +36,17 @@ from app.services.diagnosticos_service import (
     analizar_xlsx,
     completar_campos_core_vacios,
     exportar_xlsx,
+    get_session_columns,
 )
-from app.services.profesiogramas_service import obtener_estado_profesiogramas
+from app.services.empresas_service import (
+    actualizar_nit_empresa,
+    sincronizar_empresas_desde_sabana,
+)
+from app.services.hc_extractor_service import procesar_lote
+from app.services.profesiogramas_service import (
+    analizar_profesiogramas,
+    obtener_estado_profesiogramas,
+)
 
 logger = logging.getLogger("sst_protegerips.api")
 
@@ -51,7 +61,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -249,12 +259,12 @@ def create_empresa(
     payload: EmpresaCreateRequest,
     current_user: dict[str, Any] = Depends(get_current_user),
 ) -> dict[str, EmpresaOut]:
-    nit_clean = payload.nit.strip()
+    nit_clean = payload.nit.strip() if payload.nit and payload.nit.strip() else None
     razon_clean = payload.razon_social.strip()
-    if not nit_clean or not razon_clean:
+    if not razon_clean:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="El NIT y la razón social son obligatorios.",
+            detail="La razón social es obligatoria.",
         )
 
     try:
@@ -300,6 +310,38 @@ def create_empresa(
             creado_en=row[3],
         )
     }
+
+
+@app.patch("/api/empresas/{empresa_id}/nit")
+def update_empresa_nit(
+    empresa_id: int,
+    payload: EmpresaUpdateNitRequest,
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, EmpresaOut]:
+    try:
+        updated = actualizar_nit_empresa(
+            empresa_id=empresa_id,
+            nit=payload.nit,
+            usuario_id=current_user["id"],
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        )
+    except psycopg.errors.UniqueViolation:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Ya existe otra empresa registrada con el NIT {payload.nit.strip()}.",
+        )
+
+    if updated is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Empresa no encontrada.",
+        )
+
+    return {"empresa": EmpresaOut(**updated)}
 
 
 @app.get("/api/auditoria")
@@ -387,10 +429,10 @@ async def diagnosticos_analizar(
     current_user: dict[str, Any] = Depends(get_current_user),
 ) -> dict[str, Any]:
     filename = file.filename or "sabana.xlsx"
-    if not filename.lower().endswith(".xlsx"):
+    if not filename.lower().endswith((".xlsx", ".xlsm")):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Solo se permiten archivos en formato .xlsx.",
+            detail="Solo se permiten archivos en formato .xlsx o .xlsm.",
         )
 
     content = await file.read()
@@ -399,18 +441,48 @@ async def diagnosticos_analizar(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
+    empresas_en_archivo = result.pop("empresas_en_archivo", [])
+    empresas_detectadas: list[dict[str, Any]] = []
+
     with get_connection() as conn:
         audit_opcion_id = opcion_id if opcion_id is not None else get_default_opcion_id(conn)
-        if audit_opcion_id is not None:
-            registrar_auditoria(
+        if empresas_en_archivo:
+            empresas_detectadas = sincronizar_empresas_desde_sabana(
                 conn=conn,
+                empresas_archivo=empresas_en_archivo,
                 usuario_id=current_user["id"],
-                empresa_id=empresa_id,
                 opcion_id=audit_opcion_id,
-                tabla_afectada="opciones",
             )
-            conn.commit()
 
+        resolved_empresa_id = (
+            empresa_id
+            if empresa_id is not None
+            else (empresas_detectadas[0]["id"] if empresas_detectadas else None)
+        )
+
+        if audit_opcion_id is not None:
+            if empresas_detectadas and empresa_id is None:
+                for emp in empresas_detectadas:
+                    registrar_auditoria(
+                        conn=conn,
+                        usuario_id=current_user["id"],
+                        empresa_id=emp["id"],
+                        opcion_id=audit_opcion_id,
+                        tabla_afectada="opciones",
+                    )
+            else:
+                registrar_auditoria(
+                    conn=conn,
+                    usuario_id=current_user["id"],
+                    empresa_id=resolved_empresa_id,
+                    opcion_id=audit_opcion_id,
+                    tabla_afectada="opciones",
+                )
+        conn.commit()
+
+    result["empresas_detectadas"] = [
+        EmpresaOut(**emp).model_dump(mode="json") for emp in empresas_detectadas
+    ]
     return result
 
 
@@ -466,8 +538,136 @@ def diagnosticos_descargar(
     )
 
 
+@app.post("/api/diagnosticos/extraer-pdf")
+async def diagnosticos_extraer_pdf(
+    files: list[UploadFile] = File(...),
+    empresa_id: Optional[int] = Form(default=None),
+    opcion_id: Optional[int] = Form(default=None),
+    session_key: Optional[str] = Form(default=None),
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    if not files:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Debes adjuntar al menos un archivo PDF.",
+        )
+
+    lote: list[tuple[str, bytes]] = []
+    for upload in files:
+        filename = upload.filename or "historia_clinica.pdf"
+        if not filename.lower().endswith(".pdf"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"El archivo '{filename}' no tiene extensión .pdf.",
+            )
+        content = await upload.read()
+        if not content:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"El archivo '{filename}' está vacío.",
+            )
+        lote.append((filename, content))
+
+    encabezados_sabana = get_session_columns(session_key, current_user["id"])
+
+    try:
+        resultado = procesar_lote(lote, encabezados_sabana=encabezados_sabana)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+    # Trazabilidad mínima en `auditoria` sin persistir PDFs ni datos clínicos crudos
+    with get_connection() as conn:
+        audit_opcion_id = opcion_id if opcion_id is not None else get_default_opcion_id(conn)
+        if audit_opcion_id is not None:
+            registrar_auditoria(
+                conn=conn,
+                usuario_id=current_user["id"],
+                empresa_id=empresa_id,
+                opcion_id=audit_opcion_id,
+                tabla_afectada="opciones",
+            )
+            conn.commit()
+
+    return resultado
+
+
 @app.get("/api/profesiogramas/estado")
 def profesiogramas_estado(
     _current_user: dict[str, Any] = Depends(get_current_user),
 ) -> dict[str, Any]:
     return obtener_estado_profesiogramas()
+
+
+@app.post("/api/profesiogramas/analizar")
+async def profesiogramas_analizar(
+    files: list[UploadFile] = File(...),
+    empresa_id: Optional[int] = Form(default=None),
+    opcion_id: Optional[int] = Form(default=None),
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    if not files:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Debes adjuntar al menos un archivo .xlsx, .xlsm, .pdf o .docx.",
+        )
+
+    lote: list[tuple[str, bytes]] = []
+    for upload in files:
+        filename = upload.filename or "archivo.xlsx"
+        lower = filename.lower()
+        if not lower.endswith((".xlsx", ".xlsm", ".pdf", ".docx")):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Archivo no soportado: '{filename}'. Solo se permiten .xlsx, .xlsm, .pdf y .docx.",
+            )
+        content = await upload.read()
+        if not content:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"El archivo '{filename}' está vacío.",
+            )
+        lote.append((filename, content))
+
+    try:
+        result = analizar_profesiogramas(lote)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+    meta = result.get("metadata_empresa") or {}
+    empresas_detectadas: list[dict[str, Any]] = []
+
+    with get_connection() as conn:
+        audit_opcion_id = opcion_id if opcion_id is not None else get_default_opcion_id(conn)
+        if meta.get("razon_social"):
+            empresas_detectadas = sincronizar_empresas_desde_sabana(
+                conn=conn,
+                empresas_archivo=[
+                    {
+                        "razon_social": meta.get("razon_social"),
+                        "nit": meta.get("nit"),
+                    }
+                ],
+                usuario_id=current_user["id"],
+                opcion_id=audit_opcion_id,
+            )
+
+        resolved_empresa_id = (
+            empresa_id
+            if empresa_id is not None
+            else (empresas_detectadas[0]["id"] if empresas_detectadas else None)
+        )
+
+        if audit_opcion_id is not None:
+            registrar_auditoria(
+                conn=conn,
+                usuario_id=current_user["id"],
+                empresa_id=resolved_empresa_id,
+                opcion_id=audit_opcion_id,
+                tabla_afectada="opciones",
+            )
+        conn.commit()
+
+    result["empresas_detectadas"] = [
+        EmpresaOut(**emp).model_dump(mode="json") for emp in empresas_detectadas
+    ]
+    return result

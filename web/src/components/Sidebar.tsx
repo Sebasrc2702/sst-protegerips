@@ -29,22 +29,29 @@ export function Sidebar({
   onLogout,
 }: SidebarProps) {
   return (
-    <aside className="fixed inset-y-0 left-0 z-20 flex w-72 flex-col border-r border-border bg-panel">
-      <div className="border-b border-border px-5 py-4">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-teal-400">
-          PROTEGER IPS · SG-SST
-        </p>
-        <h1 className="mt-0.5 text-base font-semibold tracking-tight text-slate-100">
-          sst-protegerips
-        </h1>
+    <aside className="fixed inset-y-0 left-0 z-20 flex w-72 flex-col border-r border-border bg-sidebar">
+      <div className="border-b border-border px-6 py-5">
+        <div className="flex items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-brand-border bg-brand-soft text-xs font-semibold tracking-tight text-brand-accent">
+            PI
+          </span>
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-accent">
+              PROTEGER IPS
+            </p>
+            <h1 className="truncate text-sm font-semibold tracking-tight text-ink">
+              Gestión Clínica SG-SST
+            </h1>
+          </div>
+        </div>
       </div>
 
       <div className="border-b border-border px-5 py-4">
         <label
           htmlFor="sidebar-empresa"
-          className="mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-slate-400"
+          className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted"
         >
-          Empresa activa (NIT)
+          Empresa activa
         </label>
         <select
           id="sidebar-empresa"
@@ -54,25 +61,27 @@ export function Sidebar({
             const found = empresas.find((emp) => emp.id === id) || null;
             onSelectEmpresa(found);
           }}
-          className="w-full rounded border border-border bg-surface px-2.5 py-2 text-xs text-slate-100 outline-none focus:border-teal-500"
+          className="w-full rounded-md border border-fieldborder bg-field px-2.5 py-2 text-xs text-ink outline-none transition focus:border-brand-accent"
         >
-          <option value="">Sin empresa seleccionada</option>
+          <option value="">Todas / sin seleccionar</option>
           {empresas.map((emp) => (
             <option key={emp.id} value={emp.id}>
-              {emp.nit} · {emp.razon_social}
+              {emp.nit
+                ? `${emp.razon_social} (${emp.nit})`
+                : `${emp.razon_social} (NIT pendiente)`}
             </option>
           ))}
         </select>
         {selectedEmpresa && (
-          <p className="mt-2 truncate font-mono text-[11px] text-teal-300 tabular-nums">
-            NIT {selectedEmpresa.nit}
+          <p className="mt-2 truncate font-mono text-[11px] text-muted tabular-nums">
+            {selectedEmpresa.nit ? `NIT ${selectedEmpresa.nit}` : "NIT pendiente"}
           </p>
         )}
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-4">
-        <p className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-          Módulos activos
+      <nav className="flex-1 overflow-y-auto px-4 py-5">
+        <p className="px-2.5 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          Módulos operativos
         </p>
         <div className="space-y-1">
           {opciones.map((op) => {
@@ -83,36 +92,33 @@ export function Sidebar({
                 key={op.id}
                 type="button"
                 onClick={() => onSelectSection({ type: "opcion", opcion: op })}
-                className={`flex w-full flex-col rounded border px-3 py-2 text-left text-xs transition ${
+                className={`flex w-full items-center rounded-md border px-3 py-2.5 text-left text-[13px] font-medium transition ${
                   isActive
-                    ? "border-teal-500/60 bg-teal-950/40 text-teal-200"
-                    : "border-transparent text-slate-300 hover:border-border hover:bg-surface"
+                    ? "border-brand-border bg-brand-soft text-brand-accent"
+                    : "border-transparent text-muted hover:bg-elevated hover:text-ink"
                 }`}
               >
-                <span className="font-medium">{op.nombre}</span>
-                <span className="mt-0.5 truncate font-mono text-[10px] text-slate-500">
-                  {op.ruta_archivo}
-                </span>
+                <span className="truncate">{op.nombre}</span>
               </button>
             );
           })}
         </div>
 
-        <p className="mt-6 px-2 pb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+        <p className="mt-7 px-2.5 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
           Administración
         </p>
         <div className="space-y-1">
           <button
             type="button"
             onClick={() => onSelectSection({ type: "empresas" })}
-            className={`flex w-full items-center justify-between rounded border px-3 py-2 text-left text-xs transition ${
+            className={`flex w-full items-center justify-between rounded-md border px-3 py-2.5 text-left text-[13px] font-medium transition ${
               activeSection.type === "empresas"
-                ? "border-teal-500/60 bg-teal-950/40 text-teal-200"
-                : "border-transparent text-slate-300 hover:border-border hover:bg-surface"
+                ? "border-brand-border bg-brand-soft text-brand-accent"
+                : "border-transparent text-muted hover:bg-elevated hover:text-ink"
             }`}
           >
-            <span className="font-medium">Empresas (NIT)</span>
-            <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+            <span>Empresas</span>
+            <span className="rounded-full border border-border bg-field px-2 py-0.5 font-mono text-[11px] text-muted tabular-nums">
               {empresas.length}
             </span>
           </button>
@@ -120,32 +126,28 @@ export function Sidebar({
           <button
             type="button"
             onClick={() => onSelectSection({ type: "auditoria" })}
-            className={`flex w-full items-center justify-between rounded border px-3 py-2 text-left text-xs transition ${
+            className={`flex w-full items-center justify-between rounded-md border px-3 py-2.5 text-left text-[13px] font-medium transition ${
               activeSection.type === "auditoria"
-                ? "border-teal-500/60 bg-teal-950/40 text-teal-200"
-                : "border-transparent text-slate-300 hover:border-border hover:bg-surface"
+                ? "border-brand-border bg-brand-soft text-brand-accent"
+                : "border-transparent text-muted hover:bg-elevated hover:text-ink"
             }`}
           >
-            <span className="font-medium">Auditoría</span>
-            <span className="text-[10px] uppercase tracking-wider text-slate-500">
-              Bitácora
-            </span>
+            <span>Auditoría</span>
+            <span className="text-[11px] font-normal text-slate-500">Bitácora</span>
           </button>
         </div>
       </nav>
 
-      <div className="border-t border-border px-5 py-3">
-        <div className="flex items-center justify-between">
+      <div className="border-t border-border bg-field/50 px-5 py-4">
+        <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <p className="truncate text-xs font-medium text-slate-200">{user.nombre}</p>
-            <p className="font-mono text-[10px] text-slate-500 tabular-nums">
-              UID #{user.id}
-            </p>
+            <p className="truncate text-xs font-semibold text-ink">{user.nombre}</p>
+            <p className="text-[11px] text-muted">Sesión activa</p>
           </div>
           <button
             type="button"
             onClick={onLogout}
-            className="rounded border border-border bg-surface px-2.5 py-1 text-xs text-slate-300 transition hover:border-rose-800 hover:text-rose-200"
+            className="rounded-md border border-fieldborder bg-panel px-2.5 py-1.5 text-xs font-medium text-muted transition hover:bg-elevated hover:text-ink"
           >
             Salir
           </button>
